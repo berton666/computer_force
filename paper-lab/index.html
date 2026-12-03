@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>论文引用星图</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work instrument, calm and dense, like a lab readout
+   IDEA   a printed citation chart from a paper lab: ink on paper by day, phosphor terminal by night
+   PICTURE canvas: citation network bundled into topic hubs, feeding a time arc with radial citation bars
+   COLOUR  day: white paper, black ink, carmine accent. night: deep green-black, phosphor green, white accent
+   TYPE    IBM Plex Sans for words, IBM Plex Mono for figures
+   LAYOUT  title + figures across the top, controls, full-width chart, then four readout panels; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04110c);--ink:light-dark(#121212,#8ff5c2);--mute:light-dark(#66666a,#5b9c7d);--acc:light-dark(#d61f3c,#f4fff9);--pan:light-dark(#f4f4f1,#071d14);--rule:light-dark(#d9d9d4,#164a33)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1400px;margin:0 auto}
+.mono,.n{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+header{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end;border-top:3px solid var(--ink);padding-top:16px}
+h1{font-size:clamp(28px,3.6vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance;font-weight:600}
+.lead{color:var(--mute);margin:8px 0 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stats div{border-left:1px solid var(--rule);padding-left:10px}
+.stats b{display:block;font:500 clamp(20px,2.2vw,28px)/1.1 "IBM Plex Mono",monospace}
+.stats span{font-size:13px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0 12px}
+input,button,textarea{font:inherit;color:inherit}
+input[type=search]{font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--rule);background:var(--pan);border-radius:4px;width:min(260px,100%)}
+.chip,.btn{white-space:nowrap;flex:none;min-height:40px;padding:0 12px;border:1px solid var(--rule);background:transparent;border-radius:20px;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{border-radius:4px;margin-left:auto}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fig{position:relative;height:clamp(420px,58vw,700px);border:1px solid var(--rule);background:var(--bg);touch-action:pan-y}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#tip{position:absolute;pointer-events:none;max-width:280px;background:var(--bg);border:1px solid var(--ink);padding:8px 10px;font-size:13px;line-height:1.4;display:none;z-index:2}
+#tip b{display:block;font-weight:600;margin-bottom:2px}
+.cap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mute);margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin-top:20px}
+.pan{background:var(--pan);border:1px solid var(--rule);padding:14px 16px;border-radius:4px}
+.pan h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em 4.2em;gap:8px;align-items:center;width:100%;border:0;background:none;padding:4px 0;cursor:pointer;text-align:left;font-size:14px;min-height:32px}
+.row i{display:block;height:8px;background:var(--ink);opacity:.8}
+.row[aria-pressed=true] i{background:var(--acc);opacity:1}
+.row .n{text-align:right;font-size:13px}
+.heat{display:grid;grid-template-columns:5.5em repeat(11,minmax(0,1fr));gap:2px;font-size:13px}
+.heat span{aspect-ratio:1.4;border-radius:1px}
+.heat .h{color:var(--mute);text-align:center;aspect-ratio:auto;font-size:12px}
+.heat .l{aspect-ratio:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ol{margin:0;padding:0;list-style:none}
+ol button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;border:0;border-bottom:1px solid var(--rule);background:none;padding:6px 0;text-align:left;cursor:pointer;font-size:14px;min-height:36px}
+ol button:hover{color:var(--acc)}
+#det .t{font-size:17px;font-weight:600;line-height:1.3;margin:0 0 6px}
+#det dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0 0 10px;font-size:14px}
+#det dt{color:var(--mute)}
+#det dd{margin:0}
+#det p{font-size:14px;color:var(--mute);margin:0}
+details{margin-top:20px;font-size:14px}
+summary{cursor:pointer;min-height:32px}
+textarea{width:100%;min-height:140px;font:13px/1.5 "IBM Plex Mono",monospace;background:var(--pan);border:1px solid var(--rule);padding:8px;border-radius:4px}
+code{overflow-wrap:anywhere}
+#err{color:var(--acc)}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+@media(max-width:760px){header{grid-template-columns:1fr}.btn{margin-left:0}}
+@media(max-width:600px){.bar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.bar>*{flex:none}#q{width:200px}.fig{height:520px}}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.heat{grid-template-columns:4.2em repeat(11,minmax(0,1fr))}.heat .h{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <header>
+    <div>
+      <h1 id="h1">论文引用星图</h1>
+      <p class="lead" id="lead">按研究方向聚成星团，沿时间弧排开，弧外每一根线是一篇论文的被引次数。</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="bar">
+    <input type="search" id="q" placeholder="搜索标题，如 Diffusion" aria-label="搜索论文标题">
+    <div id="chips" style="display:contents"></div>
+    <button class="btn" id="reseed" type="button">换一组数据</button>
+  </div>
+
+  <div class="fig" id="fig">
+    <canvas id="c0"></canvas><canvas id="c1"></canvas>
+    <div id="tip"></div>
+  </div>
+  <div class="cap"><span>左：引用网络，同方向的引用汇入星团枢纽　右：时间弧（上旧下新），弧外线长 = log(被引次数)</span><span id="seedl" class="mono"></span></div>
+
+  <div class="grid">
+    <section class="pan"><h2>研究方向（点按筛选）</h2><div id="topics"></div></section>
+    <section class="pan"><h2>方向 × 年份 论文数</h2><div class="heat" id="heat"></div></section>
+    <section class="pan"><h2>高被引 Top 8</h2><ol id="top"></ol></section>
+    <section class="pan" id="det"><h2>选中论文</h2><p>点图上的节点或弧外的线，查看论文详情和引用关系。</p></section>
+  </div>
+
+  <details>
+    <summary>换成你自己的数据（JSON）</summary>
+    <p>粘贴一个数组，每项一篇论文：<code>{"title":"...","topic":"...","year":2023,"cites":120,"refs":[0,4]}</code>，<code>refs</code> 是它引用的论文在数组里的序号。最多显示 8 个方向。</p>
+    <textarea id="paste" aria-label="论文数据 JSON"></textarea>
+    <p><button class="chip" id="load" type="button">载入</button> <span id="err"></span></p>
+  </details>
+  <p class="cap">以上全部为随机生成的模拟数据，仅作演示。</p>
+</div></div>
+<i class="probe" id="pInk" style="color:var(--ink)"></i><i class="probe" id="pAcc" style="color:var(--acc)"></i><i class="probe" id="pMute" style="color:var(--mute)"></i><i class="probe" id="pBg" style="color:var(--bg)"></i>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const Y0=2016,YN=11;
+const TOPICS=[
+ ["大语言模型",2017,.35,["Scaling Laws","Instruction Tuning","Long-Context Attention","Tokenizer-Free Pretraining","Mixture-of-Experts"]],
+ ["检索增强",2019,.40,["Dense Retrieval","Retrieval-Augmented Generation","Reranking","Memory Indexes","Grounded QA"]],
+ ["多模态",2016,.22,["Vision-Language Alignment","Video Understanding","Audio-Text Fusion","OCR-Free Parsing","Visual Instruction Tuning"]],
+ ["强化学习",2016,.08,["Reward Modeling","Policy Distillation","Offline RL","Preference Optimization","Exploration Bonuses"]],
+ ["图神经网络",2016,-.03,["Message Passing","Graph Transformers","Link Prediction","Molecular Graphs","Knowledge Graph Embedding"]],
+ ["扩散模型",2019,.30,["Latent Diffusion","Score Matching","Consistency Models","Classifier-Free Guidance","Flow Matching"]],
+ ["智能体",2021,.55,["Tool Use","Multi-Agent Debate","LLM Planning","Web Agents","Self-Reflection"]],
+ ["可解释性",2017,.25,["Sparse Autoencoders","Circuit Discovery","Probing Classifiers","Attribution Graphs","Feature Steering"]]];
+const PAT=["{A} at Scale","Revisiting {A}","{A} for {B}","Efficient {A}","On the Limits of {A}","{A} Without Labels","Towards Robust {A}","Understanding {A}","{A} Meets {C}"];
+const DOM=["Code","Biology","Long Documents","Robotics","Low-Resource Languages","Math Reasoning","Medical Imaging","Speech"];
+
+let D,topics,seed=7,hover=null,sel=null,topicF=null,query="",C={},geo={},parts=[];
+const mk=s=>()=>(s=s*16807%2147483647)/2147483647;
+
+function gen(sd){
+  const r=mk(sd*7919+13);for(let i=0;i<5;i++)r();
+  const ps=[];
+  for(let i=0;i<240;i++){
+    const ti=Math.floor(r()*TOPICS.length),[name,st,g,fr]=TOPICS[ti];
+    const ys=[];let tot=0;for(let y=st;y<Y0+YN;y++){const w=Math.exp(g*(y-Y0));ys.push([y,w]);tot+=w}
+    let x=r()*tot,year=st;for(const[y,w]of ys){x-=w;if(x<=0){year=y;break}}
+    const pick=a=>a[Math.floor(r()*a.length)];
+    const ot=TOPICS[(ti+1+Math.floor(r()*7))%8][3];
+    const title=pick(PAT).replace("{A}",pick(fr)).replace("{B}",pick(DOM)).replace("{C}",pick(ot));
+    ps.push({title,ti,year,month:Math.floor(r()*12)});
+  }
+  ps.sort((a,b)=>a.year-b.year||a.month-b.month);
+  const indeg=ps.map(()=>0);
+  ps.forEach((p,i)=>{p.refs=[];if(i<3)return;const k=1+Math.floor(r()*5);
+    for(let n=0;n<k;n++){const same=r()<.7;let tot=0;const c=[];
+      for(let j=0;j<i;j++){if(p.refs.includes(j))continue;if(same&&ps[j].ti!==p.ti)continue;const w=1+indeg[j];c.push([j,w]);tot+=w}
+      if(!c.length)continue;let x=r()*tot;for(const[j,w]of c){x-=w;if(x<=0){p.refs.push(j);indeg[j]++;break}}}});
+  ps.forEach((p,i)=>{const age=Y0+YN-(p.year+p.month/12);p.cites=Math.round(indeg[i]*9+r()**2*38*age)});
+  return{ps,names:TOPICS.map(t=>t[0])};
+}
+
+function prep(data){
+  D=data;topics=data.names;const ps=D.ps;
+  ps.forEach((p,i)=>{p.i=i;p.by=[];p.t=Math.min(.995,Math.max(.005,(p.year-Y0+(p.month+.5)/12)/YN))});
+  ps.forEach(p=>p.refs.forEach(j=>ps[j]&&ps[j].by.push(p.i)));
+  ps.forEach(p=>p.refs=p.refs.filter(j=>ps[j]));
+  // layout in unit box: x by time, y by topic row
+  const r=mk(97);const nt=topics.length;
+  ps.forEach(p=>{p.hy=(p.ti+.5)/nt;p.x=.08+.72*p.t+(r()-.5)*.05;p.y=p.hy+(r()-.5)*.1;p.vx=0;p.vy=0});
+  for(let it=0;it<180;it++){
+    for(const p of ps){p.vx+=((.08+.72*p.t)-p.x)*.03;p.vy+=(p.hy-p.y)*.025}
+    for(let a=0;a<ps.length;a++)for(let b=a+1;b<ps.length;b++){const A=ps[a],B=ps[b];const dx=A.x-B.x,dy=(A.y-B.y)*.7,d=Math.hypot(dx,dy)||1e-4;
+      if(d<.05){const f=(.05-d)/d*.1;A.vx+=dx*f;A.vy+=dy*f;B.vx-=dx*f;B.vy-=dy*f}}
+    for(const p of ps){p.x=Math.min(.86,Math.max(0,p.x+p.vx));p.y=Math.min(.99,Math.max(.01,p.y+p.vy));p.vx*=.5;p.vy*=.5}
+  }
+  D.links=[];ps.forEach(p=>p.refs.forEach(j=>D.links.push([p.i,j])));
+}
+
+const fig=$("#fig"),c0=$("#c0"),c1=$("#c1"),x0=c0.getContext("2d"),x1=c1.getContext("2d"),tip=$("#tip");
+function colors(){const g=id=>getComputedStyle($(id)).color;C={ink:g("#pInk"),acc:g("#pAcc"),mute:g("#pMute"),bg:g("#pBg")}}
+
+function layout(){
+  const W=fig.clientWidth,H=fig.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+  for(const c of[c0,c1]){c.width=W*dpr;c.height=H*dpr}
+  x0.setTransform(dpr,0,0,dpr,0,0);x1.setTransform(dpr,0,0,dpr,0,0);
+  const nar=W<600,cx=W*(nar?.04:.12),R=W*(nar?.62:.46),cy=H/2;
+  const s=Math.asin(Math.min(.97,(H/2-26)/R)),bl=Math.max(30,(W-cx-R-14)*.94);
+  const arcX=y=>cx+Math.sqrt(Math.max(0,R*R-(y-cy)**2));
+  const py=y=>22+y*(H-44),px=(x,yp)=>12+x*(arcX(yp)-12-26);
+  const maxL=Math.log1p(Math.max(...D.ps.map(p=>p.cites)));
+  const ang=t=>-s+2*s*t;
+  geo={W,H,cx,cy,R,s,bl,maxL,ang,nar};
+  geo.hubs=topics.map((_,i)=>{const y=py((i+.5)/topics.length);return[px(.95,y),y]});
+  for(const p of D.ps){p.Y=py(p.y);p.X=px(p.x,p.Y);const a=ang(p.t);p.ca=Math.cos(a);p.sa=Math.sin(a);
+    p.AX=cx+R*p.ca;p.AY=cy+R*p.sa;p.len=4+bl*Math.log1p(p.cites)/maxL;p.rad=1.4+Math.min(5,Math.sqrt(p.cites)/7)}
+  drawStatic();
+}
+
+function focus(p){
+  const a=hover||sel;
+  if(a&&(p===a||a.refs.includes(p.i)||a.by.includes(p.i)))return 2;
+  if(a)return 0;
+  if(topicF!==null&&p.ti!==topicF)return 0;
+  if(query&&!p.title.toLowerCase().includes(query))return 0;
+  return(topicF!==null||query)?2:1;
+}
+
+function drawStatic(){
+  const{W,H,cx,cy,R,s,nar}=geo,g=x0;g.clearRect(0,0,W,H);
+  const ps=D.ps,F=ps.map(focus),any=F.some(f=>f===2);
+  // node -> hub -> arc feeders
+  g.lineWidth=.6;g.strokeStyle=C.ink;
+  for(const p of ps){const f=F[p.i];if(any&&f!==2){g.globalAlpha=.025}else g.globalAlpha=any?.35:.07;
+    if(any&&f===2)g.strokeStyle=C.acc;else g.strokeStyle=C.ink;
+    const[hx,hy]=geo.hubs[p.ti];g.beginPath();g.moveTo(p.X,p.Y);g.quadraticCurveTo(hx,hy,p.AX,p.AY);g.stroke()}
+  // citation links bundled through hubs
+  for(const[a,b]of D.links){const A=ps[a],B=ps[b],hl=any&&F[a]===2&&F[b]===2&&((hover||sel)?(A===(hover||sel)||B===(hover||sel)):true);
+    g.globalAlpha=hl?.8:any?.03:.16;g.strokeStyle=hl?C.acc:C.ink;g.lineWidth=hl?1.1:.6;
+    const ha=geo.hubs[A.ti],hb=geo.hubs[B.ti],qx=(ha[0]+hb[0])/2-30,qy=(ha[1]+hb[1])/2;
+    g.beginPath();g.moveTo(A.X,A.Y);g.quadraticCurveTo(A.ti===B.ti?ha[0]-40:qx,A.ti===B.ti?ha[1]:qy,B.X,B.Y);g.stroke()}
+  // arc + years
+  g.globalAlpha=1;g.strokeStyle=C.ink;g.lineWidth=1.4;g.beginPath();g.arc(cx,cy,R,-s,s);g.stroke();
+  g.lineWidth=1;g.beginPath();g.arc(cx,cy,R-6,-s,s);g.globalAlpha=.4;g.stroke();g.globalAlpha=1;
+  g.font='13px "IBM Plex Mono",monospace';g.textAlign="right";g.textBaseline="middle";
+  for(let y=0;y<=YN;y++){const a=geo.ang(y/YN),c=Math.cos(a),sn=Math.sin(a);
+    g.beginPath();g.moveTo(cx+(R-10)*c,cy+(R-10)*sn);g.lineTo(cx+R*c,cy+R*sn);g.stroke();
+    if(y<YN&&(!nar||y%2===0)){const m=geo.ang((y+.5)/YN),tx=cx+(R-14)*Math.cos(m),ty=cy+(R-14)*Math.sin(m);
+      g.lineWidth=4;g.strokeStyle=C.bg;g.strokeText(Y0+y,tx,ty);g.fillStyle=C.mute;g.fillText(Y0+y,tx,ty);g.lineWidth=1;g.strokeStyle=C.ink}}
+  // radial citation bars
+  for(const p of ps){const f=F[p.i];g.globalAlpha=f===0?.12:f===2?1:.75;g.strokeStyle=f===2&&any?C.acc:C.ink;g.lineWidth=f===2&&any?1.6:1;
+    g.beginPath();g.moveTo(p.AX+3*p.ca,p.AY+3*p.sa);g.lineTo(p.AX+(3+p.len)*p.ca,p.AY+(3+p.len)*p.sa);g.stroke()}
+  // nodes
+  for(const p of ps){const f=F[p.i];g.globalAlpha=f===0?.18:1;g.fillStyle=f===2&&any?C.acc:C.ink;
+    g.beginPath();g.arc(p.X,p.Y,p.rad,0,7);g.fill()}
+  const a=hover||sel;if(a){g.globalAlpha=1;g.strokeStyle=C.acc;g.lineWidth=1.5;g.beginPath();g.arc(a.X,a.Y,a.rad+4,0,7);g.stroke()}
+  // hub marks + labels
+  g.globalAlpha=1;g.textAlign="right";g.font='600 13px "IBM Plex Sans","PingFang SC",sans-serif';
+  if(!nar)geo.hubs.forEach(([hx,hy],i)=>{const on=topicF===null||topicF===i;g.fillStyle=on?C.ink:C.mute;
+    g.beginPath();g.arc(hx,hy,2.5,0,7);g.fill();
+    g.lineWidth=4;g.strokeStyle=C.bg;g.strokeText(topics[i],hx-8,hy-10);g.fillText(topics[i],hx-8,hy-10)});
+  seedParts();
+}
+
+// one motion: pulses travelling along citation links
+function seedParts(){const L=D.links,r=mk(seed+3),F=D.ps.map(focus),any=F.some(f=>f===2);
+  let pool=any?L.filter(([a,b])=>F[a]===2&&F[b]===2):L;if(!pool.length)pool=L;
+  parts=Array.from({length:Math.min(70,pool.length)},()=>({l:pool[Math.floor(r()*pool.length)],t:r(),v:.003+r()*.006}))}
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+function frame(){
+  const{W,H}=geo;x1.clearRect(0,0,W,H);
+  if(!still.matches&&W){x1.fillStyle=C.acc;
+    for(const q of parts){q.t+=q.v;if(q.t>1){q.t=0}const A=D.ps[q.l[0]],B=D.ps[q.l[1]],ha=geo.hubs[A.ti],hb=geo.hubs[B.ti];
+      const kx=A.ti===B.ti?ha[0]-40:(ha[0]+hb[0])/2-30,ky=A.ti===B.ti?ha[1]:(ha[1]+hb[1])/2,t=q.t,u=1-t;
+      const x=u*u*A.X+2*u*t*kx+t*t*B.X,y=u*u*A.Y+2*u*t*ky+t*t*B.Y;
+      x1.globalAlpha=Math.sin(Math.PI*t);x1.beginPath();x1.arc(x,y,1.8,0,7);x1.fill()}}
+  requestAnimationFrame(frame);
+}
+
+function pick(mx,my){
+  let best=null,bd=14;
+  for(const p of D.ps){const d=Math.hypot(p.X-mx,p.Y-my)-p.rad;if(d<bd){bd=d;best=p}}
+  if(best)return best;
+  const{cx,cy,R}=geo,dist=Math.hypot(mx-cx,my-cy),a=Math.atan2(my-cy,mx-cx);
+  if(dist<R)return null;let ba=.012;
+  for(const p of D.ps){const da=Math.abs(Math.atan2(p.sa,p.ca)-a);if(da<ba&&dist<R+p.len+10){ba=da;best=p}}
+  return best;
+}
+function showTip(p,mx,my){
+  if(!p){tip.style.display="none";return}
+  tip.innerHTML=`<b>${esc(p.title)}</b><span class="mono">${esc(topics[p.ti])} · ${p.year} · 被引 ${p.cites} · 引用 ${p.refs.length}</span>`;
+  tip.style.display="block";const tw=tip.offsetWidth,th=tip.offsetHeight;
+  tip.style.left=Math.min(geo.W-tw-6,Math.max(6,mx+14))+"px";tip.style.top=Math.max(6,my-th-12)+"px";
+}
+fig.addEventListener("pointermove",e=>{const b=fig.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top,p=pick(mx,my);
+  showTip(p,mx,my);fig.style.cursor=p?"pointer":"default";if(p!==hover){hover=p;drawStatic()}});
+fig.addEventListener("pointerleave",()=>{hover=null;showTip(null);drawStatic()});
+fig.addEventListener("click",e=>{const b=fig.getBoundingClientRect();select(pick(e.clientX-b.left,e.clientY-b.top))});
+
+function select(p){sel=p;hover=null;drawStatic();renderDet()}
+function renderDet(){
+  const el=$("#det");
+  if(!sel){el.innerHTML='<h2>选中论文</h2><p>点图上的节点或弧外的线，查看论文详情和引用关系。</p>';return}
+  const p=sel,ps=D.ps,li=a=>a.slice().sort((x,y)=>ps[y].cites-ps[x].cites).slice(0,4).map(j=>`<li><button type="button" data-i="${j}"><span>${esc(ps[j].title)}</span><span class="n">${ps[j].cites}</span></button></li>`).join("");
+  el.innerHTML=`<h2>选中论文</h2><p class="t" style="color:var(--ink)">${esc(p.title)}</p>
+  <dl><dt>方向</dt><dd>${esc(topics[p.ti])}</dd><dt>发表</dt><dd class="n">${p.year}-${String(p.month+1).padStart(2,"0")}</dd><dt>被引</dt><dd class="n">${p.cites}</dd><dt>引用 / 被本库引用</dt><dd class="n">${p.refs.length} / ${p.by.length}</dd></dl>
+  ${p.by.length?`<h2>被这些论文引用</h2><ol>${li(p.by)}</ol>`:""}${p.refs.length?`<h2 style="margin-top:10px">它引用了</h2><ol>${li(p.refs)}</ol>`:""}
+  <p style="margin-top:10px"><button class="chip" type="button" id="clr">取消选中</button></p>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(b)select(D.ps[+b.dataset.i]);if(e.target.id==="clr")select(null)});
+
+function renderPanels(){
+  const ps=D.ps,n=topics.length,cnt=topics.map((_,i)=>ps.filter(p=>p.ti===i)),mx=Math.max(...cnt.map(c=>c.length));
+  $("#chips").innerHTML=`<button class="chip" type="button" data-t="-1" aria-pressed="${topicF===null}">全部</button>`+topics.map((t,i)=>`<button class="chip" type="button" data-t="${i}" aria-pressed="${topicF===i}">${esc(t)}</button>`).join("");
+  $("#topics").innerHTML=topics.map((t,i)=>`<button class="row" type="button" data-t="${i}" aria-pressed="${topicF===i}"><span>${esc(t)}</span><i style="width:${cnt[i].length/mx*100}%"></i><span class="n">${cnt[i].length}</span><span class="n">${cnt[i].reduce((s,p)=>s+p.cites,0).toLocaleString()}</span></button>`).join("");
+  const hm=topics.map((_,i)=>Array.from({length:YN},(_,y)=>cnt[i].filter(p=>p.year===Y0+y).length)),hx=Math.max(1,...hm.flat());
+  $("#heat").innerHTML='<span class="h"></span>'+Array.from({length:YN},(_,y)=>`<span class="h n">${String(Y0+y).slice(2)}</span>`).join("")+
+    hm.map((r,i)=>`<span class="l" title="${esc(topics[i])}">${esc(topics[i])}</span>`+r.map((v,y)=>`<span title="${esc(topics[i])} ${Y0+y}：${v} 篇" style="background:color-mix(in srgb,var(--ink) ${v?12+88*v/hx:4}%,transparent)"></span>`).join("")).join("");
+  $("#top").innerHTML=ps.slice().sort((a,b)=>b.cites-a.cites).slice(0,8).map(p=>`<li><button type="button" data-i="${p.i}"><span>${esc(p.title)} <span style="color:var(--mute)">· ${esc(topics[p.ti])} ${p.year}</span></span><span class="n">${p.cites.toLocaleString()}</span></button></li>`).join("");
+  // headline from data
+  const rec=ps.filter(p=>p.year>=Y0+YN-3);let bi=0,br=0;
+  topics.forEach((_,i)=>{const sr=rec.filter(p=>p.ti===i).length/Math.max(1,rec.length),so=cnt[i].length/ps.length;if(sr-so>br){br=sr-so;bi=i}});
+  const sr=Math.round(rec.filter(p=>p.ti===bi).length/Math.max(1,rec.length)*100),so=Math.round(cnt[bi].length/ps.length*100);
+  $("#h1").textContent=`近三年新论文里，${topics[bi]}占 ${sr}%`;
+  $("#lead").textContent=`全期平均只有 ${so}%。图中按方向聚成星团，沿时间弧排开，弧外每根线是一篇论文的被引次数。`;
+  const cs=ps.map(p=>p.cites).sort((a,b)=>a-b);
+  $("#stats").innerHTML=[[ps.length,"篇论文"],[D.links.length,"条引用"],[n,"个方向"],[cs[cs.length>>1],"被引中位数"]].map(([v,l])=>`<div><b class="n">${v.toLocaleString()}</b><span>${l}</span></div>`).join("");
+  $("#seedl").textContent=D.custom?"自定义数据":`模拟数据 · 种子 ${seed}`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;const t=+b.dataset.t;topicF=(t<0||topicF===t)?null:t;sel=null;renderPanels();renderDet();drawStatic()});
+$("#q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();drawStatic()});
+$("#reseed").addEventListener("click",()=>{seed=seed%997+11;try{localStorage.setItem("pl-seed",seed)}catch(_){}boot(gen(seed))});
+$("#load").addEventListener("click",()=>{
+  try{const a=JSON.parse($("#paste").value);if(!Array.isArray(a)||!a.length)throw Error("需要一个非空数组");
+    const names=[...new Set(a.map(p=>String(p.topic||"未分类")))].slice(0,8);
+    const ps=a.map(p=>({title:String(p.title||"无标题"),ti:Math.max(0,names.indexOf(String(p.topic||"未分类"))),year:Math.min(Y0+YN-1,Math.max(Y0,+p.year||Y0)),month:6,cites:Math.max(0,+p.cites||0),refs:(p.refs||[]).map(Number).filter(Number.isInteger)}));
+    const d={ps,names,custom:true};$("#err").textContent="";boot(d);
+  }catch(err){$("#err").textContent="载入失败："+err.message}});
+
+function boot(d){hover=sel=null;topicF=null;prep(d);renderPanels();renderDet();layout()}
+try{seed=+localStorage.getItem("pl-seed")||7}catch(_){}
+colors();boot(gen(seed));
+const ro=new ResizeObserver(()=>layout());ro.observe(fig);
+const mo=new MutationObserver(()=>{colors();drawStatic()});mo.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{colors();drawStatic()});
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
